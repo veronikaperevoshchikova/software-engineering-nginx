@@ -1,0 +1,6 @@
+services:
+  nginxlab:
+    image: nginxlab
+    build:
+      context: .
+      dockerfile: ./Dockerfile

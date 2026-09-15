@@ -1,0 +1,119 @@
+services:
+  # PostgreSQL база данных
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres-db
+    environment:
+      POSTGRES_DB: healthtracker
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      shared_network:
+        aliases:
+          - postgres
+    restart: unless-stopped
+
+  # Backend инстансы с алиасом backend
+  app1:
+    image: nginx-lab-server:latest
+    container_name: csharp-app1
+    environment:
+      INSTANCE_ID: "1"
+      ASPNETCORE_URLS: http://+:8080
+      DB_CONNECTION_STRING: Host=postgres;Database=healthtracker;Username=postgres;Password=postgres
+    networks:
+      shared_network:
+        aliases:
+          - backend
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  app2:
+    image: nginx-lab-server:latest
+    container_name: csharp-app2
+    environment:
+      INSTANCE_ID: "2"
+      ASPNETCORE_URLS: http://+:8080
+      DB_CONNECTION_STRING: Host=postgres;Database=healthtracker;Username=postgres;Password=postgres
+    networks:
+      shared_network:
+        aliases:
+          - backend
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  app3:
+    image: nginx-lab-server:latest
+    container_name: csharp-app3
+    environment:
+      INSTANCE_ID: "3"
+      ASPNETCORE_URLS: http://+:8080
+      DB_CONNECTION_STRING: Host=postgres;Database=healthtracker;Username=postgres;Password=postgres
+    networks:
+      shared_network:
+        aliases:
+          - backend
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  app4:
+    image: nginx-lab-server:latest
+    container_name: csharp-app4
+    environment:
+      INSTANCE_ID: "4"
+      ASPNETCORE_URLS: http://+:8080
+      DB_CONNECTION_STRING: Host=postgres;Database=healthtracker;Username=postgres;Password=postgres
+    networks:
+      shared_network:
+        aliases:
+          - backend
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  app5:
+    image: nginx-lab-server:latest
+    container_name: csharp-app5
+    environment:
+      INSTANCE_ID: "5"
+      ASPNETCORE_URLS: http://+:8080
+      DB_CONNECTION_STRING: Host=postgres;Database=healthtracker;Username=postgres;Password=postgres
+    networks:
+      shared_network:
+        aliases:
+          - backend
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  # Nginx балансировщик
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    networks:
+      - shared_network
+    depends_on:
+      - app1
+      - app2
+      - app3
+      - app4
+      - app5
+    restart: unless-stopped
+
+networks:
+  shared_network:
+    driver: bridge
+
+volumes:
+  postgres_data:

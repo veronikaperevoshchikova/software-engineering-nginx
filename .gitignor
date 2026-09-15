@@ -1,0 +1,26 @@
+# Сертификаты и ключи
+nginx/certs/*.crt
+nginx/certs/*.key
+nginx/certs/*.pem
+
+# Логи
+*.log
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+
+# macOS
+.DS_Store
+._*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Бэкапы
+*.backup
+*.bak
