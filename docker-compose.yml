@@ -2,6 +2,10 @@ services:
   # PostgreSQL база данных
   postgres:
     image: postgres:15-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d healthtracker"]
+      interval: 3s
+      retries: 20
     container_name: postgres-db
     environment:
       POSTGRES_DB: healthtracker
@@ -17,6 +21,11 @@ services:
 
   # Backend инстансы с алиасом backend
   app1:
+    build: ./server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    pull_policy: never
     image: nginx-lab-server:latest
     container_name: csharp-app1
     environment:
@@ -32,6 +41,10 @@ services:
     restart: unless-stopped
 
   app2:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    pull_policy: never
     image: nginx-lab-server:latest
     container_name: csharp-app2
     environment:
@@ -47,6 +60,10 @@ services:
     restart: unless-stopped
 
   app3:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    pull_policy: never
     image: nginx-lab-server:latest
     container_name: csharp-app3
     environment:
@@ -62,6 +79,10 @@ services:
     restart: unless-stopped
 
   app4:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    pull_policy: never
     image: nginx-lab-server:latest
     container_name: csharp-app4
     environment:
@@ -77,6 +98,10 @@ services:
     restart: unless-stopped
 
   app5:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    pull_policy: never
     image: nginx-lab-server:latest
     container_name: csharp-app5
     environment:
@@ -96,11 +121,12 @@ services:
     image: nginx:alpine
     container_name: nginx-proxy
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/certs:/etc/nginx/certs:ro
+      - ./static:/usr/share/nginx/html/static:ro
+      - ./nginx/local-certs:/etc/nginx/certs:ro
     networks:
       - shared_network
     depends_on:

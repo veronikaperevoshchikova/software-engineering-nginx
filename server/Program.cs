@@ -27,6 +27,22 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 var app = builder.Build();
 
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next(context);
+    }
+    catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+        { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+    {
+        await Results.Conflict(new { error = "Email already exists" }).ExecuteAsync(context);
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+        await Results.Conflict(new { error = "User changed during this request" }).ExecuteAsync(context);
+    }
+});
 app.UseSwagger();
 app.UseSwaggerUI();
 
@@ -34,6 +50,9 @@ app.UseSwaggerUI();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    // Serialize schema creation and seeding across replicas.
+    await using var transaction = await dbContext.Database.BeginTransactionAsync();
+    await dbContext.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(73142)");
     await dbContext.Database.EnsureCreatedAsync();
     
     // Добавляем начальные данные если их нет
@@ -47,6 +66,7 @@ using (var scope = app.Services.CreateScope())
         await dbContext.SaveChangesAsync();
         Console.WriteLine($"✅ Seed data added on instance {instanceId}");
     }
+    await transaction.CommitAsync();
 }
 
 // Health check - JSON
@@ -92,9 +112,9 @@ app.MapGet("/api/users/{id}", async (int id, AppDbContext db) =>
 // POST user - JSON
 app.MapPost("/api/users", async (UserInput input, AppDbContext db) =>
 {
-    if (string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.Email))
+    if (!input.IsValid())
     {
-        return Results.Json(new { error = "Name and Email are required" }, statusCode: 400);
+        return Results.Json(new { error = "Invalid name or email" }, statusCode: 400);
     }
     
     // Проверяем уникальность email
@@ -129,6 +149,9 @@ app.MapPut("/api/users/{id}", async (int id, UserInput input, AppDbContext db) =
         return Results.Json(new { message = $"User with id {id} not found" }, statusCode: 404);
     }
     
+    if (!input.IsValid())
+        return Results.BadRequest(new { error = "Invalid name or email" });
+
     user.Name = input.Name;
     user.Email = input.Email;
     
@@ -185,6 +208,11 @@ public class User
 
 public class UserInput
 {
+    public bool IsValid() =>
+        !string.IsNullOrWhiteSpace(Name) && Name.Length <= 100 &&
+        !string.IsNullOrWhiteSpace(Email) && Email.Length <= 200 &&
+        System.Net.Mail.MailAddress.TryCreate(Email, out var address) && address.Address == Email;
+
     public string Name { get; set; } = "";
     public string Email { get; set; } = "";
 }
